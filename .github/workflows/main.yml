@@ -1,0 +1,53 @@
+name: Manage Entra ID Group Memberships
+
+on:
+  workflow_dispatch:
+    inputs:
+      action_type:
+        description: 'Choose action: add or remove'
+        required: true
+        default: 'add'
+        type: choice
+        options:
+          - add
+          - remove
+      user_principal_name:
+        description: 'UserPrincipalName of the user (e.g., user@domain.com)'
+        required: true
+        type: string
+      group_display_name:
+        description: 'Display Name of the target group'
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  manage-group-membership:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Login to Azure with PowerShell
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          enable-AzPSSession: true
+
+      - name: Add member to group
+        if: github.event.inputs.action_type == 'add'
+        uses: azure/powershell@v2
+        with:
+          inlineScript: |
+            Add-AzADGroupMember -TargetGroupDisplayName "${{ github.event.inputs.group_display_name }}" -MemberUserPrincipalName "${{ github.event.inputs.user_principal_name }}"
+          azPSVersion: "latest"
+
+      - name: Remove member from group
+        if: github.event.inputs.action_type == 'remove'
+        uses: azure/powershell@v2
+        with:
+          inlineScript: |
+            Remove-AzADGroupMember -GroupDisplayName "${{ github.event.inputs.group_display_name }}" -MemberUserPrincipalName "${{ github.event.inputs.user_principal_name }}"
+          azPSVersion: "latest"
