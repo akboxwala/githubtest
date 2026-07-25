@@ -28,21 +28,6 @@ jobs:
   manage-group-membership:
     runs-on: ubuntu-latest
     steps:
-      - name: Debug OIDC Token Claims
-        run: |
-          echo "Running as: ${{ github.actor }}"
-          echo "Repository: ${{ github.repository }}"
-          echo "Ref: ${{ github.ref }}"
-          
-          # Get the OIDC token and decode it to see the claims
-          TOKEN=$(curl -s -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-                 "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r '.value')
-          
-          # Decode and print the token claims
-          echo "Token claims:"
-          echo $TOKEN | cut -d. -f2 | base64 -d 2>/dev/null | jq '.' || echo "Could not decode token"
-        shell: bash
-
       - name: Login to Azure with PowerShell
         uses: azure/login@v2
         with:
@@ -51,11 +36,17 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           enable-AzPSSession: true
 
+      - name: Install Az.Resources module
+        run: |
+          Install-Module -Name Az.Resources -Force -AllowClobber -Scope CurrentUser
+        shell: pwsh
+
       - name: Add member to group
         if: github.event.inputs.action_type == 'add'
         uses: azure/powershell@v2
         with:
           inlineScript: |
+            Import-Module Az.Resources -Force
             Add-AzADGroupMember -TargetGroupDisplayName "${{ github.event.inputs.group_display_name }}" -MemberUserPrincipalName "${{ github.event.inputs.user_principal_name }}"
           azPSVersion: "latest"
 
@@ -64,5 +55,6 @@ jobs:
         uses: azure/powershell@v2
         with:
           inlineScript: |
+            Import-Module Az.Resources -Force
             Remove-AzADGroupMember -GroupDisplayName "${{ github.event.inputs.group_display_name }}" -MemberUserPrincipalName "${{ github.event.inputs.user_principal_name }}"
           azPSVersion: "latest"
