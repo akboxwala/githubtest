@@ -28,6 +28,21 @@ jobs:
   manage-group-membership:
     runs-on: ubuntu-latest
     steps:
+      - name: Debug OIDC Token Claims
+        run: |
+          echo "Running as: ${{ github.actor }}"
+          echo "Repository: ${{ github.repository }}"
+          echo "Ref: ${{ github.ref }}"
+          
+          # Get the OIDC token and decode it to see the claims
+          TOKEN=$(curl -s -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                 "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r '.value')
+          
+          # Decode and print the token claims
+          echo "Token claims:"
+          echo $TOKEN | cut -d. -f2 | base64 -d 2>/dev/null | jq '.' || echo "Could not decode token"
+        shell: bash
+
       - name: Login to Azure with PowerShell
         uses: azure/login@v2
         with:
