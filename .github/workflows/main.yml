@@ -29,50 +29,55 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Login to Azure
-        uses: azure/login@v1
+        uses: azure/login@v2
         with:
           creds: '{"clientId":"${{ secrets.AZURE_CLIENT_ID }}","clientSecret":"${{ secrets.AZURE_CLIENT_SECRET }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}"}'
-
-      - name: Install Az Module
-        run: |
-          Install-Module -Name Az -Force -AllowClobber -Scope CurrentUser
-        shell: pwsh
+          enable-AzPSSession: true
 
       - name: Debug - Check User and Group
-        run: |
-          Import-Module Az.Resources -Force
-          Write-Host "Checking if user exists..."
-          Get-AzADUser -UserPrincipalName "${{ github.event.inputs.user_principal_name }}"
-          Write-Host "Checking if group exists..."
-          Get-AzADGroup -DisplayName "${{ github.event.inputs.group_display_name }}"
-          Write-Host "Checking current group members..."
-          Get-AzADGroupMember -GroupDisplayName "${{ github.event.inputs.group_display_name }}" | Select-Object UserPrincipalName, DisplayName
-        shell: pwsh
+        uses: azure/powershell@v2
+        with:
+          inlineScript: |
+            Import-Module Az.Resources -Force
+            Write-Host "Checking if user exists..."
+            Get-AzADUser -UserPrincipalName "${{ github.event.inputs.user_principal_name }}"
+            Write-Host "Checking if group exists..."
+            Get-AzADGroup -DisplayName "${{ github.event.inputs.group_display_name }}"
+            Write-Host "Checking current group members..."
+            Get-AzADGroupMember -GroupDisplayName "${{ github.event.inputs.group_display_name }}" | Select-Object UserPrincipalName, DisplayName
+          azPSVersion: "latest"
 
       - name: Add member to group
         if: github.event.inputs.action_type == 'add'
-        run: |
-          Import-Module Az.Resources -Force
-          Add-AzADGroupMember -TargetGroupDisplayName "${{ github.event.inputs.group_display_name }}" -MemberUserPrincipalName "${{ github.event.inputs.user_principal_name }}"
-          Write-Host "User added successfully!"
-        shell: pwsh
+        uses: azure/powershell@v2
+        with:
+          inlineScript: |
+            Import-Module Az.Resources -Force
+            Add-AzADGroupMember -TargetGroupDisplayName "${{ github.event.inputs.group_display_name }}" -MemberUserPrincipalName "${{ github.event.inputs.user_principal_name }}"
+            Write-Host "User added successfully!"
+          azPSVersion: "latest"
 
       - name: Verify member was added
-        run: |
-          Import-Module Az.Resources -Force
-          Write-Host "Verifying user was added to group..."
-          Get-AzADGroupMember -GroupDisplayName "${{ github.event.inputs.group_display_name }}" | Where-Object { $_.UserPrincipalName -eq "${{ github.event.inputs.user_principal_name }}" }
-          if ($?) {
-            Write-Host "✅ User is now a member of the group!"
-          } else {
-            Write-Host "❌ User was NOT added to the group"
-          }
-        shell: pwsh
+        if: github.event.inputs.action_type == 'add'
+        uses: azure/powershell@v2
+        with:
+          inlineScript: |
+            Import-Module Az.Resources -Force
+            Write-Host "Verifying user was added to group..."
+            Get-AzADGroupMember -GroupDisplayName "${{ github.event.inputs.group_display_name }}" | Where-Object { $_.UserPrincipalName -eq "${{ github.event.inputs.user_principal_name }}" }
+            if ($?) {
+              Write-Host "✅ User is now a member of the group!"
+            } else {
+              Write-Host "❌ User was NOT added to the group"
+            }
+          azPSVersion: "latest"
 
       - name: Remove member from group
         if: github.event.inputs.action_type == 'remove'
-        run: |
-          Import-Module Az.Resources -Force
-          Remove-AzADGroupMember -GroupDisplayName "${{ github.event.inputs.group_display_name }}" -MemberUserPrincipalName "${{ github.event.inputs.user_principal_name }}"
-          Write-Host "User removed successfully!"
-        shell: pwsh
+        uses: azure/powershell@v2
+        with:
+          inlineScript: |
+            Import-Module Az.Resources -Force
+            Remove-AzADGroupMember -GroupDisplayName "${{ github.event.inputs.group_display_name }}" -MemberUserPrincipalName "${{ github.event.inputs.user_principal_name }}"
+            Write-Host "User removed successfully!"
+          azPSVersion: "latest"
